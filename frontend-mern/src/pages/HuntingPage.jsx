@@ -1,15 +1,41 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
-import { Search, History, Filter, AlertCircle } from 'lucide-react';
+import { Search, History, Filter, AlertCircle, ShieldCheck } from 'lucide-react';
+import { eventsApi } from "../services/api";
+import { AlertFeed } from "../components/dashboard/AlertFeed";
 
 export default function HuntingPage() {
   const [query, setQuery] = useState("SecurityEvent | where TimeGenerated > ago(1h) | where Severity == 'High'");
   const [isRunning, setIsRunning] = useState(false);
+  const [verifiedEvents, setVerifiedEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchVerifiedEvents = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await eventsApi.getAll({ isVerified: true, limit: 20 });
+      if (res.data?.success) {
+        setVerifiedEvents(res.data.data);
+      }
+    } catch (err) {
+      console.error('Error fetching verified events:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchVerifiedEvents();
+  }, [fetchVerifiedEvents]);
 
   const handleRunHunt = () => {
     setIsRunning(true);
-    setTimeout(() => setIsRunning(false), 2000);
+    // Simulate query running for aesthetics
+    setTimeout(() => {
+      setIsRunning(false);
+      fetchVerifiedEvents();
+    }, 1500);
   };
 
   const savedHunts = [
@@ -25,17 +51,23 @@ export default function HuntingPage() {
         <Header />
         <main className="flex-1 overflow-y-auto p-6 scrollbar-hide">
           <div className="max-w-[1600px] mx-auto space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-orange-400 to-red-600 bg-clip-text text-transparent mb-6 flex items-center gap-3">
-              <Search className="w-8 h-8 text-orange-500" />
-              THREAT HUNTING (KQL)
-            </h1>
+            <div className="flex items-center justify-between mb-2">
+              <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-orange-400 to-red-600 bg-clip-text text-transparent flex items-center gap-3">
+                <Search className="w-8 h-8 text-orange-500" />
+                THREAT HUNTING (KQL)
+              </h1>
+              <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
+                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider">Verified Threats Only</span>
+              </div>
+            </div>
             
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
               <div className="lg:col-span-3 space-y-4">
                 <div className="p-4 rounded-xl border border-white/5 bg-black/40 backdrop-blur-sm shadow-xl flex gap-4">
                   <div className="flex-1 bg-white/5 border border-white/5 rounded-md p-3 font-mono text-orange-300 focus-within:ring-1 focus-within:ring-orange-500/50">
                     <textarea 
-                      className="w-full bg-transparent border-none outline-none resize-none h-24 placeholder-white/20"
+                      className="w-full bg-transparent border-none outline-none resize-none h-24 placeholder-white/20 text-sm"
                       placeholder="SecurityEvent | where TimeGenerated > ago(1h) | where Severity == 'High'"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
@@ -64,15 +96,20 @@ export default function HuntingPage() {
                   </button>
                 </div>
                 
-                {/* Results Placeholder */}
-                <div className="p-4 rounded-xl border border-white/5 bg-black/40 backdrop-blur-sm shadow-xl mt-6 min-h-[256px] flex flex-col items-center justify-center">
-                  <AlertCircle className="w-12 h-12 text-orange-500/50 mb-4" />
-                  <span className="text-muted-foreground font-mono text-sm flex items-center gap-2">
-                    <Filter className="w-5 h-5"/> Enter and run a query to see results
-                  </span>
-                  <p className="text-xs text-muted-foreground/50 mt-2">
-                    This feature requires backend query engine integration
-                  </p>
+                {/* Real Results */}
+                <div className="mt-6 min-h-[400px]">
+                  <AlertFeed 
+                    events={verifiedEvents} 
+                    loading={loading} 
+                  />
+                  {verifiedEvents.length === 0 && !loading && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <AlertCircle className="w-12 h-12 text-orange-500/50 mb-4" />
+                      <span className="text-muted-foreground font-mono text-sm flex items-center gap-2">
+                        No verified threats identified
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

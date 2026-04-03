@@ -4,10 +4,24 @@ import { Sidebar } from "../components/layout/Sidebar";
 import { AlertFeed } from "../components/dashboard/AlertFeed";
 import { useSocket } from "../hooks/useSocket";
 import { RefreshCw } from "lucide-react";
+import { eventsApi } from "../services/api";
 
 export default function AlertsPage() {
   const { events, loading, error, refreshData } = useSocket();
   const [filter, setFilter] = useState('all');
+  const [verifying, setVerifying] = useState(null);
+
+  const handleVerify = async (id) => {
+    try {
+      setVerifying(id);
+      await eventsApi.verify(id, true);
+      await refreshData();
+    } catch (err) {
+      console.error('Failed to verify event:', err);
+    } finally {
+      setVerifying(null);
+    }
+  };
 
   const filteredEvents = filter === 'all' 
     ? events 
@@ -59,7 +73,11 @@ export default function AlertsPage() {
             )}
 
             <div className="h-[calc(100vh-250px)]">
-              <AlertFeed events={filteredEvents} loading={loading} />
+              <AlertFeed 
+                events={filteredEvents} 
+                loading={loading || verifying !== null} 
+                onVerify={handleVerify}
+              />
             </div>
           </div>
         </main>

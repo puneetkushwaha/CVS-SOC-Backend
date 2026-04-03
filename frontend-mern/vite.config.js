@@ -7,7 +7,13 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'https://soc-backend-aedh.onrender.com',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/socket.io': {
+        target: 'https://soc-backend-aedh.onrender.com',
+        ws: true,
         changeOrigin: true,
         secure: false,
       }

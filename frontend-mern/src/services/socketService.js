@@ -7,7 +7,7 @@ class SocketService {
     this.isConnected = false;
   }
 
-  connect(url = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000') {
+  connect(url = import.meta.env.VITE_SOCKET_URL || 'https://soc-backend-aedh.onrender.com') {
     if (this.socket?.connected) return this.socket;
 
     this.socket = io(url, {

@@ -34,8 +34,8 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
       case 'containment':
         return (
           <div className="space-y-4">
-             {playbook.containment_steps?.length > 0 ? (
-               playbook.containment_steps.map((step) => (
+            {playbook.containment_steps?.length > 0 ? (
+              playbook.containment_steps.map((step) => (
                 <div key={step.order} className="p-4 rounded-lg bg-red-500/5 border border-red-500/10 hover:border-red-500/30 transition-colors">
                   <div className="flex items-start gap-4">
                     <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center font-bold">
@@ -49,10 +49,10 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
                     </div>
                   </div>
                 </div>
-               ))
-             ) : (
-               <div className="p-12 text-center text-muted-foreground">No specific containment steps defined. Refer to general IR policy.</div>
-             )}
+              ))
+            ) : (
+              <div className="p-12 text-center text-muted-foreground">No specific containment steps defined. Refer to general IR policy.</div>
+            )}
           </div>
         );
       case 'prevention':
@@ -62,10 +62,9 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
               <div key={idx} className="p-4 rounded-lg bg-blue-500/5 border border-blue-500/10 transition-colors">
                 <div className="flex justify-between items-start mb-2">
                   <h4 className="font-bold text-white text-sm">{control.control}</h4>
-                  <span className={`text-[10px] px-2 py-0.5 rounded font-mono ${
-                    control.priority === 'Critical' ? 'bg-red-500/20 text-red-400' : 
-                    control.priority === 'High' ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
-                  }`}>{control.priority}</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded font-mono ${control.priority === 'Critical' ? 'bg-red-500/20 text-red-400' :
+                      control.priority === 'High' ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
+                    }`}>{control.priority}</span>
                 </div>
                 <div className="text-[10px] text-blue-400 uppercase font-mono mb-2">{control.type}</div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -82,7 +81,7 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <button 
+      <button
         onClick={onBack}
         className="mb-6 flex items-center gap-2 text-muted-foreground hover:text-white transition-colors group"
       >
@@ -97,24 +96,23 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
             <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:scale-110 transition-transform">
               <BookOpen className="w-32 h-32 text-emerald-500" />
             </div>
-            
+
             <div className="relative z-10">
               <div className="flex flex-wrap gap-2 mb-4">
                 <span className="bg-emerald-500 text-black text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-tighter">
                   {playbook.category}
                 </span>
-                <span className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-tighter border ${
-                  playbook.severity === 'CRITICAL' || playbook.severity === 'P1' ? 'border-red-500 text-red-500 bg-red-500/10' :
-                  playbook.severity === 'HIGH' || playbook.severity === 'P2' ? 'border-orange-500 text-orange-500 bg-orange-500/10' :
-                  'border-emerald-500 text-emerald-500 bg-emerald-500/10'
-                }`}>
+                <span className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-tighter border ${playbook.severity === 'CRITICAL' || playbook.severity === 'P1' ? 'border-red-500 text-red-500 bg-red-500/10' :
+                    playbook.severity === 'HIGH' || playbook.severity === 'P2' ? 'border-orange-500 text-orange-500 bg-orange-500/10' :
+                      'border-emerald-500 text-emerald-500 bg-emerald-500/10'
+                  }`}>
                   {playbook.severity} SEVERITY
                 </span>
                 <span className="border border-white/20 text-muted-foreground text-[10px] font-bold px-3 py-1 rounded-full uppercase">
                   {playbook.id}
                 </span>
               </div>
-              
+
               <h1 className="text-4xl font-extrabold text-white mb-4 tracking-tight">
                 {playbook.name}
               </h1>
@@ -129,9 +127,8 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`pb-4 text-sm font-bold uppercase tracking-widest transition-all relative ${
-                  activeTab === tab ? 'text-emerald-400' : 'text-muted-foreground hover:text-white'
-                }`}
+                className={`pb-4 text-sm font-bold uppercase tracking-widest transition-all relative ${activeTab === tab ? 'text-emerald-400' : 'text-muted-foreground hover:text-white'
+                  }`}
               >
                 {tab}
                 {activeTab === tab && (
@@ -158,21 +155,21 @@ export const PlaybookDetails = ({ playbook, onBack }) => {
               <Info className="w-4 h-4 text-emerald-400" />
               INTELLIGENCE SUMMARY
             </h3>
-            
+
             <div className="space-y-4">
               <div>
                 <label className="text-[10px] text-muted-foreground uppercase tracking-widest block mb-1">Source Standards</label>
                 <div className="text-sm text-white font-mono">{playbook.source} / NIST 800-61</div>
               </div>
-              
+
               {playbook.mitre_techniques?.length > 0 && (
                 <div>
                   <label className="text-[10px] text-muted-foreground uppercase tracking-widest block mb-1">MITRE ATT&CK</label>
                   <div className="flex flex-wrap gap-2">
                     {playbook.mitre_techniques.map((t, i) => (
-                        <span key={i} className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded font-mono border border-emerald-500/20">
-                          {t}
-                        </span>
+                      <span key={i} className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded font-mono border border-emerald-500/20">
+                        {t}
+                      </span>
                     ))}
                   </div>
                 </div>

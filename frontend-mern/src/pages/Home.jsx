@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
 import { KPICards } from "../components/dashboard/KPICards";
@@ -7,28 +8,37 @@ import { AlertFeed } from "../components/dashboard/AlertFeed";
 import { useSocket } from "../hooks/useSocket";
 import { useSplunkAlertPolling } from "../hooks/useSplunkAlertPolling";
 import { AlertToast } from "../components/alerts/AlertToast";
-import { PlaybookDrawer } from "../components/playbooks/PlaybookDrawer";
+
+// Mapping from alert types to playbook IDs
+const alertToPlaybookMap = {
+  'DNS Tunneling': 'IR-PB-002',
+  'Brute Force': 'IR-PB-010',
+  'Command Injection': 'IR-PB-003',
+  'Data Exfiltration': 'IR-PB-015',
+  'DDoS': 'IR-PB-007',
+  'Insider Threat': 'IR-PB-014',
+  'Malware': 'IR-PB-006',
+  'Phishing': 'IR-PB-005',
+  'Port Scan': 'IR-PB-011',
+  'Privilege Escalation': 'IR-PB-012',
+  'Ransomware': 'IR-PB-013',
+  'SQL Injection': 'IR-PB-009',
+  'Unauthorized Access': 'IR-PB-004',
+  'XSS': 'IR-PB-008',
+  'Unknown Threat': 'IR-PB-001' // Default fallback
+};
 
 export default function Home() {
+  const navigate = useNavigate();
   const { events, metrics, isConnected, loading, error, refreshData } = useSocket();
-  const [drawerAlert, setDrawerAlert] = useState(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const { newAlert, clearNewAlert } = useSplunkAlertPolling(true);
 
   const handleViewPlaybook = useCallback((alert) => {
-    setDrawerAlert(alert);
-    setIsDrawerOpen(true);
-  }, []);
-
-  const handleCloseDrawer = useCallback(() => {
-    setIsDrawerOpen(false);
-    setDrawerAlert(null);
-  }, []);
-
-  const handlePlaybookAction = useCallback((action, alert) => {
-    console.log(`Action ${action} triggered for alert:`, alert.id);
-  }, []);
+    // Map alert type to playbook ID
+    const playbookId = alertToPlaybookMap[alert.type] || alertToPlaybookMap['Unknown Threat'];
+    navigate(`/playbooks/${playbookId}/view`);
+  }, [navigate]);
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary">
@@ -46,7 +56,7 @@ export default function Home() {
                 </h1>
                 <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-[0.2em]">Security Operations Center Dashboard</p>
               </div>
-              
+
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2 bg-white/5 px-4 py-1.5 rounded-full border border-white/5 shadow-sm">
                   <div className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-destructive shadow-[0_0_8px_rgba(239,68,68,0.5)] animate-pulse'}`} />
@@ -54,7 +64,7 @@ export default function Home() {
                     {isConnected ? "Engine: Connected" : "Engine: Disconnected"}
                   </span>
                 </div>
-                
+
                 <div className="hidden lg:flex items-center gap-4 text-[9px] font-bold text-muted-foreground/40 tracking-widest uppercase">
                   <span className="flex items-center gap-1.5"><span className="w-1 h-1 rounded-full bg-primary" /> SYSTEM NOMINAL</span>
                   <span className="flex items-center gap-1.5"><span className="w-1 h-1 rounded-full bg-emerald-500" /> SENSORS ACTIVE</span>
@@ -65,7 +75,7 @@ export default function Home() {
             {error && (
               <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
                 <p className="text-sm text-destructive">Error loading data: {error}</p>
-                <button 
+                <button
                   onClick={refreshData}
                   className="mt-2 text-xs text-primary hover:underline"
                 >
@@ -85,18 +95,11 @@ export default function Home() {
         </main>
       </div>
 
-      <AlertToast 
-        alert={newAlert} 
+      <AlertToast
+        alert={newAlert}
         isVisible={!!newAlert}
         onDismiss={clearNewAlert}
         onViewPlaybook={handleViewPlaybook}
-      />
-
-      <PlaybookDrawer
-        isOpen={isDrawerOpen}
-        onClose={handleCloseDrawer}
-        alert={drawerAlert}
-        onAction={handlePlaybookAction}
       />
     </div>
   );

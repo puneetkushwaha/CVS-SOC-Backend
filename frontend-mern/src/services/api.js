@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 
-const API_URL = '/api';
+const API_URL = 'https://soc-backend-aedh.onrender.com/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -39,6 +39,18 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   response => response,
   error => {
+    // Handle rate limiting (429)
+    if (error.response?.status === 429) {
+      console.warn('⚠️ Rate limit exceeded. Retrying in 2 seconds...');
+      
+      // Retry after delay
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve(api(error.config));
+        }, 2000);
+      });
+    }
+
     const originalRequest = error.config;
 
     if (error.response?.status === 401 && !originalRequest._retry) {
@@ -99,6 +111,7 @@ export const eventsApi = {
   getById: (id) => api.get(`/events/${id}`),
   update: (id, data) => api.put(`/events/${id}`, data),
   acknowledge: (id) => api.patch(`/events/${id}/acknowledge`),
+  verify: (id, isThreat = true) => api.patch(`/events/${id}/verify`, { isThreat }),
   getStats: () => api.get('/events/stats')
 };
 
@@ -119,6 +132,8 @@ export const metricsApi = {
 export const playbooksApi = {
   getAll: (params) => api.get('/playbooks', { params }),
   getById: (id) => api.get(`/playbooks/${id}`),
+  getContent: (id) => api.get(`/playbooks/${id}/content`),
+  download: (id) => api.get(`/playbooks/${id}/download`, { responseType: 'blob' }),
   create: (data) => api.post('/playbooks', data),
   update: (id, data) => api.put(`/playbooks/${id}`, data),
   delete: (id) => api.delete(`/playbooks/${id}`)

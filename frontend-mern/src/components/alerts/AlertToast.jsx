@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AlertTriangle, X, ShieldAlert, Server, Clock, Zap } from 'lucide-react';
+
 import { cn } from '../../utils/utils';
 
 const severityConfig = {
@@ -38,7 +39,7 @@ export function AlertToast({
   isVisible,
   onDismiss,
   onViewPlaybook,
-  autoDismissDelay = 15000
+  autoDismissDelay = 30000
 }) {
   const [isExiting, setIsExiting] = useState(false);
 
@@ -154,6 +155,7 @@ export function AlertToast({
               )}
             >
               View Playbook
+
             </button>
             <button
               onClick={handleDismiss}

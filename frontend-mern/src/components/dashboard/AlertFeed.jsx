@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldAlert, Clock, MapPin, MoreVertical, RefreshCw } from "lucide-react";
+import { ShieldAlert, Clock, MapPin, MoreVertical, RefreshCw, ShieldCheck } from "lucide-react";
 import { cn } from "../../utils/utils";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -22,8 +22,8 @@ function formatEventTime(timestamp) {
   }
 }
 
-export function AlertFeed({ events = [], loading = false }) {
-  if (loading) {
+export function AlertFeed({ events = [], loading = false, onVerify }) {
+    if (loading) {
     return (
       <div className="flex flex-col h-full bg-card/30 backdrop-blur-sm shadow-sm rounded-xl overflow-hidden border-none">
         <div className="flex items-center justify-between p-5 border-b border-white/5">
@@ -98,12 +98,19 @@ export function AlertFeed({ events = [], loading = false }) {
                   >
                     <td className="font-mono text-[11px] py-4 px-4 text-muted-foreground/80">{event.id || event._id || 'N/A'}</td>
                     <td className="py-4">
-                      <Badge
-                        variant="outline"
-                        className={cn("text-[9px] font-extrabold border-none", severityColors[event.severity] || severityColors.INFO)}
-                      >
-                        {event.severity || 'INFO'}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={cn("text-[9px] font-extrabold border-none", severityColors[event.severity] || severityColors.INFO)}
+                        >
+                          {event.severity || 'INFO'}
+                        </Badge>
+                        {event.isVerified && (
+                          <Badge className="bg-emerald-500/20 text-emerald-500 border-none text-[8px] font-bold py-0 h-4">
+                            VERIFIED
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="font-mono text-[11px] py-4">
                       <div className="flex items-center gap-1.5">
@@ -124,9 +131,22 @@ export function AlertFeed({ events = [], loading = false }) {
                       </div>
                     </td>
                     <td className="text-right pr-6 py-4">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-primary/20 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                        <MoreVertical className="w-4 h-4" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-2">
+                        {!event.isVerified && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => onVerify && onVerify(event.id || event._id)}
+                            className="h-7 text-[9px] font-bold uppercase text-emerald-500/70 hover:text-emerald-400 hover:bg-emerald-500/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 border border-emerald-500/20"
+                          >
+                            <ShieldCheck className="w-3 h-3" />
+                            Verify Threat
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-primary/20 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </td>
                   </motion.tr>
                 ))}
