@@ -1,6 +1,8 @@
 const SecurityEvent = require('../models/SecurityEvent');
 const { v4: uuidv4 } = require('uuid');
 const { calculateMetrics } = require('./metricsController');
+const geoip = require('geoip-lite');
+
 
 // Handle Splunk Webhook
 // Splunk Webhook payload usually has { result: { ... }, sid, search_name, owner }
@@ -30,11 +32,18 @@ exports.handleSplunkWebhook = async (req, res) => {
       severity = 'CRITICAL';
     }
 
+    // Perform GeoIP lookup if src_ip is provided and not a local IP
+    let geo = null;
+    const srcIp = result.src_ip || result.source || '0.0.0.0';
+    if (srcIp && srcIp !== '0.0.0.0' && !srcIp.startsWith('192.168.') && !srcIp.startsWith('10.') && !srcIp.startsWith('127.')) {
+      geo = geoip.lookup(srcIp);
+    }
+
     const eventData = {
       id: `EVT-${uuidv4().substring(0, 8).toUpperCase()}`,
       timestamp: new Date(result._time ? result._time * 1000 : Date.now()),
       severity,
-      src_ip: result.src_ip || result.source || '0.0.0.0',
+      src_ip: srcIp,
       dst_ip: result.dst_ip || result.dest || '0.0.0.0',
       attack_type: result.attack_type || result.signature || search_name || 'Unknown',
       protocol: result.protocol || result.transport || 'Unknown',
@@ -45,12 +54,13 @@ exports.handleSplunkWebhook = async (req, res) => {
       user_id: result.user || result.user_id || 'N/A',
       hostname: result.host || result.hostname || 'Unknown',
       location: {
-        country: result.country || 'Unknown',
-        city: result.city || 'Unknown',
-        lat: parseFloat(result.lat) || 0,
-        lng: parseFloat(result.lng) || 0
+        country: geo ? geo.country : (result.country || 'Unknown'),
+        city: geo ? geo.city : (result.city || 'Unknown'),
+        lat: geo ? geo.ll[0] : (parseFloat(result.lat) || 0),
+        lng: geo ? geo.ll[1] : (parseFloat(result.lng) || 0)
       }
     };
+
 
     const event = new SecurityEvent(eventData);
     await event.save();

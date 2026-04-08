@@ -71,15 +71,23 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const logout = async () => {
-    try {
-      await authApi.logout();
-    } catch (error) {
-      console.log('Logout API error (continuing anyway):', error.message);
-    }
+  const logout = () => {
+    // 1. Capture token before clearing for a cleaner backend logout
+    const token = localStorage.getItem('token');
+    
+    // 2. Clear local storage and state immediately for instant feedback
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
+    
+    // 3. Fire-and-forget backend logout
+    if (token) {
+      authApi.logoutWithToken(token).catch(err => {
+        console.log('Silent backend logout error (likely already expired):', err.message);
+      });
+    } else {
+      authApi.logout().catch(() => {});
+    }
   };
 
   const changePassword = async (currentPassword, newPassword) => {
@@ -109,10 +117,25 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const deleteAccount = async () => {
+    try {
+      await authApi.deleteAccount();
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      setUser(null);
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error.response?.data?.error || 'Account deletion failed'
+      };
+    }
+  };
+
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, login, signup, logout, changePassword, updateProfile, isAuthenticated, loading }}>
+    <AuthContext.Provider value={{ user, login, signup, logout, changePassword, updateProfile, deleteAccount, isAuthenticated, loading }}>
       {children}
     </AuthContext.Provider>
   );

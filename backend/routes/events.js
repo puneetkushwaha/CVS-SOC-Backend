@@ -8,5 +8,8 @@ router.get('/:id', eventController.getEventById);
 router.put('/:id', eventController.updateEvent);
 router.patch('/:id/acknowledge', eventController.acknowledgeEvent);
 router.patch('/:id/verify', eventController.verifyEvent);
+router.get('/:id/ai-insights', eventController.getAIInsights);
+router.post('/search', eventController.searchEvents);
+
 
 module.exports = router;

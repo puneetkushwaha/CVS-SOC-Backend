@@ -23,19 +23,14 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Mock activity data
-  const activities = [
-    { id: 1, type: 'incident', action: 'Resolved critical incident', target: 'INC-2024-089', time: '2 hours ago', status: 'completed' },
-    { id: 2, type: 'alert', action: 'Investigated suspicious login', target: 'User: jsmith_admin', time: '5 hours ago', status: 'resolved' },
-    { id: 3, type: 'playbook', action: 'Executed automated response', target: 'Phishing Remediation', time: '1 day ago', status: 'completed' },
-    { id: 4, type: 'system', action: 'Updated security policy', target: 'WAF Rule #442', time: '2 days ago', status: 'completed' },
-  ];
+  // Mock activity data (Cleared)
+  const activities = [];
 
   const stats = [
-    { label: 'Incidents Resolved', value: '124', icon: Shield, color: 'text-primary' },
-    { label: 'Alerts Triaged', value: '1.2k', icon: Activity, color: 'text-amber-500' },
-    { label: 'Reliability Score', value: '98.5%', icon: Award, color: 'text-emerald-500' },
-    { label: 'Total Activity', value: '3,442', icon: Clock, color: 'text-cyan-500' },
+    { label: 'Incidents Resolved', value: '0', icon: Shield, color: 'text-primary' },
+    { label: 'Alerts Triaged', value: '0', icon: Activity, color: 'text-amber-500' },
+    { label: 'Reliability Score', value: 'N/A', icon: Award, color: 'text-emerald-500' },
+    { label: 'Total Activity', value: '0', icon: Clock, color: 'text-cyan-500' },
   ];
 
   return (
@@ -149,7 +144,7 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="space-y-4">
-                  {activities.map((activity) => (
+                  {activities.length > 0 ? activities.map((activity) => (
                     <div key={activity.id} className="relative group">
                       <div className="absolute -inset-px bg-gradient-to-r from-primary/0 to-primary/10 rounded-xl opacity-0 group-hover:opacity-100 transition duration-300"></div>
                       <div className="relative bg-black/30 border border-white/5 rounded-xl p-4 flex items-center justify-between hover:border-white/10 transition-colors">
@@ -180,7 +175,13 @@ export default function ProfilePage() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                  )) : (
+                    <div className="p-8 text-center bg-black/20 border border-dashed border-white/10 rounded-xl">
+                      <Clock className="w-8 h-8 mx-auto mb-2 text-muted-foreground opacity-50" />
+                      <p className="text-sm text-muted-foreground font-medium">No recent activity recorded.</p>
+                      <p className="text-xs text-muted-foreground/60 mt-1">Actions performed on the dashboard will appear here.</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -191,50 +192,22 @@ export default function ProfilePage() {
                     BADGES & SKILLS
                  </h3>
                  
-                 <div className="bg-black/30 border border-white/5 rounded-2xl p-6 space-y-6">
-                   <div className="space-y-3">
-                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Technological Proficiency</p>
-                     <div className="flex flex-wrap gap-2">
-                       {['Intrusion Detection', 'Malware Analysis', 'Network Forensics', 'Cloud Security', 'Python', 'Splunk'].map(skill => (
-                         <span key={skill} className="px-3 py-1 bg-white/5 border border-white/10 rounded-lg text-xs font-medium hover:border-primary/50 transition-colors cursor-default">
-                           {skill}
-                         </span>
-                       ))}
-                     </div>
-                   </div>
-
-                   <hr className="border-white/5" />
-
-                   <div className="space-y-3">
-                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Certification Progress</p>
-                     <div className="space-y-4">
-                       <div className="space-y-2">
-                         <div className="flex justify-between text-xs">
-                           <span className="text-white font-medium">CISSP Prep</span>
-                           <span className="text-primary font-bold">85%</span>
-                         </div>
-                         <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                           <div className="h-full bg-primary rounded-full shadow-[0_0_10px_rgba(59,130,246,0.5)]" style={{ width: '85%' }}></div>
-                         </div>
-                       </div>
-                       <div className="space-y-2">
-                         <div className="flex justify-between text-xs">
-                           <span className="text-white font-medium">Cloud Security Arch</span>
-                           <span className="text-cyan-500 font-bold">42%</span>
-                         </div>
-                         <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                           <div className="h-full bg-cyan-500 rounded-full shadow-[0_0_10px_rgba(6,182,212,0.5)]" style={{ width: '42%' }}></div>
-                         </div>
-                       </div>
-                     </div>
-                   </div>
-
-                   <div className="pt-2">
-                     <button className="w-full py-3 bg-gradient-to-r from-primary/20 to-purple-500/20 hover:from-primary/30 hover:to-purple-500/30 border border-primary/30 rounded-xl text-xs font-bold tracking-widest uppercase transition-all flex items-center justify-center gap-2">
-                       Access Learning Center
-                       <ExternalLink className="w-3 h-3" />
-                     </button>
-                   </div>
+                 <div className="bg-black/30 border border-white/5 rounded-2xl p-8 flex flex-col items-center justify-center text-center space-y-4 min-h-[300px]">
+                    <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center border border-white/10 opacity-40">
+                      <Award className="w-8 h-8 text-muted-foreground" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-white">Skills & Certifications</p>
+                      <p className="text-xs text-muted-foreground max-w-xs">
+                        Connect to your training provider or update your profile in Settings to showcase your professional achievements.
+                      </p>
+                    </div>
+                    <button 
+                      onClick={() => navigate('/settings')}
+                      className="mt-2 px-4 py-2 bg-primary/10 hover:bg-primary/20 border border-primary/30 rounded-xl text-[10px] font-bold tracking-widest uppercase transition-all"
+                    >
+                      Update Profile
+                    </button>
                  </div>
               </div>
             </div>

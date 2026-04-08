@@ -53,17 +53,6 @@ export function Header() {
     return () => clearInterval(timer);
   }, []);
 
-  // Use auth from context
-  useEffect(() => {
-    if (authUser) {
-      setIsAuthenticated(true);
-      setUser(authUser);
-    } else {
-      setIsAuthenticated(false);
-      setUser(null);
-    }
-  }, [authUser]);
-
   // Connect to socket service
   useEffect(() => {
     socketService.connect();
@@ -114,8 +103,8 @@ export function Header() {
 
   // Handle logout
   const handleLogout = () => {
-    logout();
     closeAllDropdowns();
+    logout();
     navigate('/login');
   };
 
@@ -185,16 +174,7 @@ export function Header() {
       <header className="h-16 border-b border-white/5 bg-background/80 backdrop-blur-xl flex items-center justify-between px-6 sticky top-0 z-40">
         {/* Left Section - Logo and Time */}
         <div className="flex items-center gap-4">
-          <div className="relative group">
-            <div className="absolute -inset-1 bg-primary/20 rounded-xl blur-lg group-hover:bg-primary/30 transition duration-500" />
-            <div className="relative flex items-center gap-2.5 bg-background/90 px-4 py-2 rounded-xl border border-primary/20">
-              <Shield className="w-5 h-5 text-primary" />
-              <span className="font-bold text-lg tracking-tight text-foreground">
-                VIGILANCE
-              </span>
-            </div>
-          </div>
-          <div className="h-8 w-[1px] bg-white/10 mx-2" />
+
           <div className="flex flex-col text-[10px] font-mono text-muted-foreground">
             <span className="font-semibold">LOCAL: {formatTime(time)}</span>
             <span>UTC: {formatTime(time, "UTC")}</span>
@@ -343,32 +323,7 @@ export function Header() {
                 <h3 className="font-semibold text-foreground">Settings</h3>
               </DropdownHeader>
               
-              <div className="p-2">
-                <div className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/30 rounded-lg transition-colors">
-                  <div className="flex items-center gap-3">
-                    {theme === 'dark' ? <Moon className="w-4 h-4 text-primary" /> : <Sun className="w-4 h-4 text-amber-500" />}
-                    <span className="text-sm font-medium">{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleTheme();
-                    }}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    className={cn(
-                      'relative w-11 h-6 rounded-full transition-colors duration-300',
-                      theme === 'dark' ? 'bg-primary' : 'bg-muted'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'absolute top-1 w-4 h-4 rounded-full bg-white transition-transform duration-300',
-                        theme === 'dark' ? 'left-6' : 'left-1'
-                      )}
-                    />
-                  </button>
-                </div>
-              </div>
+
               
               <DropdownSeparator />
               
@@ -420,16 +375,16 @@ export function Header() {
                 activeDropdown === 'auth' && 'bg-muted/50 ring-1 ring-primary/20'
               )}
             >
-              {isAuthenticated && user ? (
+              {authUser ? (
                 <>
                   <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
                     <span className="text-sm font-bold text-primary">
-                      {user.name?.charAt(0).toUpperCase() || 'U'}
+                      {authUser.name?.charAt(0).toUpperCase() || 'U'}
                     </span>
                   </div>
                   <div className="text-left hidden md:block">
-                    <p className="text-sm font-semibold text-foreground">{user.name || 'User'}</p>
-                    <p className="text-[10px] text-muted-foreground truncate max-w-[120px]">{user.email}</p>
+                    <p className="text-sm font-semibold text-foreground">{authUser.name || 'User'}</p>
+                    <p className="text-[10px] text-muted-foreground truncate max-w-[120px]">{authUser.email}</p>
                   </div>
                   <ChevronDown className={cn(
                     'w-4 h-4 text-muted-foreground transition-transform duration-200',
@@ -451,11 +406,11 @@ export function Header() {
             </button>
 
             <Dropdown isOpen={activeDropdown === 'auth'} align="right" width="w-64">
-              {isAuthenticated && user ? (
+              {authUser ? (
                 <>
                   <DropdownHeader className="flex-col items-start gap-1">
-                    <p className="font-semibold text-foreground">{user.name || 'User'}</p>
-                    <p className="text-xs text-muted-foreground">{user.email}</p>
+                    <p className="font-semibold text-foreground">{authUser.name || 'User'}</p>
+                    <p className="text-xs text-muted-foreground">{authUser.email}</p>
                     <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-500 text-[10px] font-bold rounded-full mt-1">
                       AUTHENTICATED
                     </span>

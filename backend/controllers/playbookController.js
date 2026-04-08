@@ -1,8 +1,19 @@
 const { Playbook } = require('../models');
+const { isDatabaseConnected } = require('../config/db');
 
 const getPlaybooks = async (req, res) => {
   try {
     const { category, severity, search } = req.query;
+
+    if (!isDatabaseConnected()) {
+      console.warn('⚠️ Database disconnected. Returning empty results for playbooks.');
+      return res.json({
+        success: true,
+        count: 0,
+        data: [],
+        message: 'Database connection is being established. Using transient storage.'
+      });
+    }
 
     const query = { is_active: true };
 
@@ -29,10 +40,11 @@ const getPlaybooks = async (req, res) => {
       data: playbooks
     });
   } catch (error) {
-    console.error('Error fetching playbooks:', error);
+    console.error('CRITICAL ERROR: Failed to fetch playbooks:', error.message, error.stack);
     res.status(500).json({
       success: false,
-      error: 'Failed to fetch playbooks'
+      error: 'Internal Server Error: Failed to fetch playbooks. Check system logs.',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 };
@@ -40,6 +52,13 @@ const getPlaybooks = async (req, res) => {
 const getPlaybookById = async (req, res) => {
   try {
     const { id } = req.params;
+
+    if (!isDatabaseConnected()) {
+      return res.status(503).json({
+        success: false,
+        error: 'Database unavailable. Please try again later.'
+      });
+    }
 
     const playbook = await Playbook.findOne({ id });
 
@@ -55,10 +74,11 @@ const getPlaybookById = async (req, res) => {
       data: playbook
     });
   } catch (error) {
-    console.error('Error fetching playbook:', error);
+    console.error('Error fetching playbook:', error.message);
     res.status(500).json({
       success: false,
-      error: 'Failed to fetch playbook'
+      error: 'Failed to fetch playbook',
+      details: error.message
     });
   }
 };

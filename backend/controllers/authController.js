@@ -8,9 +8,11 @@ const {
 } = require('../utils/jwt');
 const { asyncHandler } = require('../utils/errorHandler');
 const crypto = require('crypto');
+const { Resend } = require('resend');
+
+const resend = new Resend('re_Uu5pjgGn_Enj1NJSaXdhMDYZk5n1vff5Q');
 
 const register = asyncHandler(async (req, res, next) => {
-  console.log("REGISTER REQUEST BODY:", req.body);
   const { name, email, password, role } = req.body;
 
   const existingUser = await User.findOne({ email });
@@ -50,56 +52,47 @@ const forgotPassword = asyncHandler(async (req, res, next) => {
     });
   }
 
-  const resetToken = crypto.randomBytes(32).toString('hex');
+  // Generate a random 8-character password
+  const tempPassword = crypto.randomBytes(4).toString('hex');
 
-  user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
-  user.passwordResetExpires = Date.now() + 30 * 60 * 1000;
+  // Override their password
+  user.password = tempPassword;
+  await user.save(); // User model pre-save hook will hash this new password
 
-  await user.save({ validateBeforeSave: false });
+  try {
+    await resend.emails.send({
+      from: 'onboarding@resend.dev',
+      to: email, // Resend free tier might only allow testing to the verified domain/email
+      subject: 'Your Temporary Password for SOC Dashboard',
+      html: `
+        <h2>Password Reset</h2>
+        <p>Your password has been reset. Your new temporary password is: <strong>${tempPassword}</strong></p>
+        <p>Please log in using this temporary password at <a href="http://localhost:5173/login">http://localhost:5173/login</a>.</p>
+        <p><strong>Instructions:</strong></p>
+        <ol>
+          <li>Log in with your email and the temporary password above.</li>
+          <li>Once logged in, click the "Settings" icon (gear) in the top navigation or sidebar.</li>
+          <li>Go to the "Security" tab.</li>
+          <li>Enter this temporary password as your "Current Password" and choose a new secure password.</li>
+        </ol>
+        <p>For security reasons, please change your password immediately.</p>
+      `
+    });
 
-  const resetUrl = `http://localhost:5173/reset-password/${resetToken}`;
-
-  console.log(`Password reset link for ${email}: ${resetUrl}`);
-
-  res.status(200).json({
-    success: true,
-    message: 'Password reset link sent to email'
-  });
-});
-
-const resetPassword = asyncHandler(async (req, res, next) => {
-  const { token } = req.params;
-  const { password } = req.body;
-
-  const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-  const user = await User.findOne({
-    passwordResetToken: hashedToken,
-    passwordResetExpires: { $gt: Date.now() }
-  });
-
-  if (!user) {
-    return res.status(400).json({
+    res.status(200).json({
+      success: true,
+      message: 'Temporary password sent to email'
+    });
+  } catch (error) {
+    console.error('Resend email error:', error);
+    res.status(500).json({
       success: false,
-      error: 'Invalid or expired reset token'
+      error: 'Failed to send email. Please try again later.'
     });
   }
-
-  user.password = password;
-  user.passwordResetToken = undefined;
-  user.passwordResetExpires = undefined;
-  user.passwordChangedAt = Date.now();
-
-  await user.save();
-
-  res.status(200).json({
-    success: true,
-    message: 'Password reset successful'
-  });
 });
 
 const login = asyncHandler(async (req, res, next) => {
-  console.log("LOGIN REQUEST BODY:", req.body);
   const { email, password } = req.body;
 
   const user = await User.findOne({ email }).select('+password');
@@ -411,6 +404,38 @@ const activateUser = asyncHandler(async (req, res, next) => {
   });
 });
 
+const deleteMe = asyncHandler(async (req, res, next) => {
+  const user = await User.findById(req.user._id);
+
+  if (!user) {
+    return res.status(404).json({
+      success: false,
+      error: 'User not found'
+    });
+  }
+
+  await user.deleteOne();
+
+  res.cookie('token', 'none', {
+    expires: new Date(Date.now() + 10 * 1000),
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict'
+  });
+
+  res.cookie('refreshToken', 'none', {
+    expires: new Date(Date.now() + 10 * 1000),
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict'
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'User deleted successfully'
+  });
+});
+
 module.exports = {
   register,
   login,
@@ -426,5 +451,5 @@ module.exports = {
   deactivateUser,
   activateUser,
   forgotPassword,
-  resetPassword
+  deleteMe
 };

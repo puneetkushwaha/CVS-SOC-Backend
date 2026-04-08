@@ -213,20 +213,22 @@ export default function PlaybookViewerPage() {
   }
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-400">
+    <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-400 relative">
+      <div className="cyber-grid-overlay" />
       <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
         <Header />
         <main className="flex-1 overflow-y-auto p-8 scrollbar-hide">
-          <div className="max-w-[1600px] mx-auto">
+          <div className="max-w-[1600px] mx-auto space-y-8">
             <PlaybookViewerHeader 
               playbook={playbook} 
               onBack={handleBack} 
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
               <div className="lg:col-span-3">
-                <div className="bg-white/[0.02] border border-white/10 rounded-xl p-6 min-h-[500px]">
+                <div className="cyber-card p-8 min-h-[600px] relative overflow-hidden">
+                  <div className="scanline opacity-[0.02]" />
                   <PlaybookContentRenderer 
                     content={content} 
                     isLoading={loading}
@@ -235,16 +237,20 @@ export default function PlaybookViewerPage() {
                 </div>
               </div>
 
-              <div className="space-y-6">
-                <PlaybookTocSidebar 
-                  content={content}
-                  onSectionClick={handleSectionClick}
-                />
-                <PlaybookSummaryCard playbook={playbook} />
+              <div className="space-y-8">
+                <div className="cyber-card p-6">
+                  <PlaybookTocSidebar 
+                    content={content}
+                    onSectionClick={handleSectionClick}
+                  />
+                </div>
+                <div className="cyber-card p-6">
+                  <PlaybookSummaryCard playbook={playbook} />
+                </div>
               </div>
             </div>
 
-            <div className="mt-6">
+            <div className="mt-8 border-t border-white/5 pt-8">
               <PlaybookActionBar
                 playbook={playbook}
                 onRun={handleRunPlaybook}

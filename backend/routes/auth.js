@@ -16,7 +16,7 @@ const {
   deactivateUser,
   activateUser,
   forgotPassword,
-  resetPassword
+  deleteMe
 } = require('../controllers/authController');
 
 const { protect, adminOnly, analystOrAdmin } = require('../middleware/auth');
@@ -29,11 +29,11 @@ router.post('/logout', protect, logout);
 router.post('/refresh-token', refreshToken);
 
 router.post('/forgot-password', forgotPassword);
-router.post('/reset-password/:token', resetPassword);
 
 router.get('/me', protect, getMe);
 router.put('/update-profile', protect, updateProfile);
 router.put('/update-password', protect, updatePassword);
+router.delete('/deleteMe', protect, deleteMe);
 
 router.get('/users', protect, analystOrAdmin, getAllUsers);
 router.get('/users/:id', protect, analystOrAdmin, getUser);

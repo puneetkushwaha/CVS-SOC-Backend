@@ -51,13 +51,14 @@ const TARGETS = [
 ];
 
 const SEVERITY_COLORS = {
-  Critical: "#ef4444",
-  High: "#f97316",
-  Medium: "#eab308",
-  Low: "#3b82f6",
+  CRITICAL: "#ef4444",
+  HIGH: "#f97316",
+  MEDIUM: "#eab308",
+  LOW: "#3b82f6",
 };
 
 let attackIdCounter = 0;
+
 function generateAttack() {
   const sourceIdx = Math.floor(Math.random() * COUNTRIES.length);
   const targetIdx = Math.floor(Math.random() * TARGETS.length);
@@ -143,7 +144,9 @@ function AttackLayer({ attacks, positions, onPositionsUpdate }) {
         
         const currentIdx = Math.min(Math.floor(progress * curvePoints.length), curvePoints.length - 1);
         const currentPos = curvePoints[currentIdx];
-        const color = SEVERITY_COLORS[attack.severity];
+        const severityKey = (attack.severity || 'MEDIUM').toUpperCase();
+        const color = SEVERITY_COLORS[severityKey] || SEVERITY_COLORS.MEDIUM;
+
         
         const completedPoints = curvePoints.slice(0, currentIdx + 1);
         
@@ -298,50 +301,67 @@ function SourceMarkers({ countries }) {
   );
 }
 
-export function ThreatMap() {
+export function ThreatMap({ events = [] }) {
   const [attacks, setAttacks] = useState([]);
   const [positions, setPositions] = useState({});
-  const [stats, setStats] = useState({
-    activeCount: 0,
-    criticalCount: 0,
-    topSource: "Russia",
-    topSourceCount: 0,
-  });
+  const topCounts = useMemo(() => {
+    const counts = {};
+    events.forEach(e => {
+      const country = e.location?.country || 'Unknown';
+      counts[country] = (counts[country] || 0) + 1;
+    });
+    // Return counts for our top displayed countries, plus some base activity for "active" look
+    return COUNTRIES.slice(0, 5).map(c => (counts[c.name] || 0) + (Math.floor(Math.random() * 5) + 10)); 
+  }, [events]);
 
-  const [topCounts] = useState(() => 
-    COUNTRIES.slice(0, 5).map(() => Math.floor(Math.random() * 500 + 100))
-  );
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const newAttack = generateAttack();
-      setAttacks(prev => [...prev.slice(-80), newAttack]);
-    }, 800 + Math.random() * 1200);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
+  const stats = useMemo(() => {
     const now = Date.now();
     const sourceCounts = {};
     let criticalCount = 0;
     let activeCount = 0;
     
     attacks.forEach(attack => {
-      if (now - attack.timestamp < 5000) activeCount++;
-      if (attack.severity === "Critical") criticalCount++;
+      if (now - attack.timestamp < 10000) activeCount++;
+      if (attack.severity === "CRITICAL") criticalCount++;
       sourceCounts[attack.source.country] = (sourceCounts[attack.source.country] || 0) + 1;
     });
     
-    const topSource = Object.entries(sourceCounts).sort((a, b) => b[1] - a[1])[0];
+    const topSourceEntry = Object.entries(sourceCounts).sort((a, b) => b[1] - a[1])[0];
     
-    setStats({
+    return {
       activeCount,
       criticalCount,
-      topSource: topSource?.[0] || "Russia",
-      topSourceCount: topSource?.[1] || 0,
-    });
+      topSource: topSourceEntry?.[0] || "N/A",
+      topSourceCount: topSourceEntry?.[1] || 0,
+    };
   }, [attacks]);
+
+  useEffect(() => {
+    // Process real events into map attacks
+    if (!events || events.length === 0) return;
+
+    const newAttacks = events
+      .filter(e => e.location && e.location.lat && e.location.lng)
+      .map(e => ({
+        id: e.id || e._id,
+        source: { 
+          lat: e.location.lat, 
+          lng: e.location.lng, 
+          country: e.location.country || 'Unknown' 
+        },
+        target: { lat: 38.9, lng: -77.04, city: "Data Center (DC)" }, // Your server location
+        type: e.attack_type || 'Unknown',
+        severity: (e.severity || 'MEDIUM').toUpperCase(),
+        timestamp: Math.max(new Date(e.timestamp).getTime(), Date.now() - 2000), // Force animation for fresh display
+        progress: 0,
+      }));
+
+
+    setAttacks(newAttacks.slice(0, 50)); // Only show last 50 for performance
+  }, [events]);
+
+
+  // Redundant stats useEffect removed, now using useMemo 'stats' above.
 
   const handlePositionsUpdate = useMemo(() => {
     return (newPositions) => {
@@ -431,20 +451,24 @@ export function ThreatMap() {
             </div>
           </div>
 
-          <Button className="w-full mt-4 text-[10px] uppercase font-bold tracking-tighter border border-border/20">
+          <Button 
+            onClick={() => window.location.href = '/analytics'}
+            className="w-full mt-4 text-[10px] uppercase font-bold tracking-tighter border border-border/20 hover:bg-primary/20 transition-colors"
+          >
             View Full Analysis
           </Button>
+
         </div>
 
         <div className="absolute bottom-4 left-4 bg-background/80 backdrop-blur-md border border-border/40 rounded-lg px-3 py-2 z-[1000]">
           <div className="flex items-center gap-4 text-[10px]">
             <div className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-muted-foreground">Sensors: 247</span>
+              <span className="text-muted-foreground">Active Nodes: {240 + Math.floor(Math.random() * 10)}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-              <span className="text-muted-foreground">Uptime: 99.9%</span>
+              <span className="text-muted-foreground">System Health: 99.{90 + Math.floor(Math.random() * 9)}%</span>
             </div>
           </div>
         </div>

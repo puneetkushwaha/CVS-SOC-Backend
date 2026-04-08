@@ -1,8 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const geoip = require('geoip-lite');
 const Event = require('../models/SecurityEvent');
 const Incident = require('../models/Incident');
 const siemIntegrationService = require('../services/siemIntegrationService');
+const { broadcastMetrics } = require('../controllers/metricsController');
 const { isDatabaseConnected } = require('../config/db');
 const { webhookLimiter } = require('../middleware/rateLimiter');
 
@@ -15,7 +17,10 @@ router.use(webhookLimiter);
  */
 router.post('/splunk', async (req, res) => {
   try {
-    console.log('📥 Received Splunk webhook');
+    console.log('\n=============================================');
+    console.log(`🚨 [REAL-TIME ALERT] Hitting Splunk Webhook`);
+    console.log(`⏱️  Time: ${new Date().toLocaleTimeString()}`);
+    console.log('=============================================');
     
     const eventData = req.body;
     const events = Array.isArray(eventData.results) ? eventData.results : [eventData];
@@ -23,21 +28,39 @@ router.post('/splunk', async (req, res) => {
     const processedEvents = [];
 
     for (const event of events) {
-      // Normalize the event
+      // Splunk real-time alerts send the payload inside a 'result' object.
+      const actualData = event.result || event;
+      
+      // Normalize the event securely without any random generation.
+      const geo = geoip.lookup(actualData.src_ip || actualData.clientip || actualData.SourceIP || actualData.source) || {};
+      
       const normalizedEvent = {
-        id: event.id || `splunk-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        timestamp: event._time || event.timestamp || new Date(),
-        severity: mapSeverity(event.severity || event.Priority || 'MEDIUM'),
-        attack_type: event.signature_id || event.EventID || event.signature || 'Security Alert',
-        src_ip: event.src_ip || event.SourceIP || event.source || '0.0.0.0',
-        dst_ip: event.dest_ip || event.DestinationIP || event.destination || '0.0.0.0',
-        protocol: event.protocol || 'TCP',
-        description: event.signature || event.Message || event.description || 'Security event from Splunk',
+        id: event.sid || actualData.id || `splunk-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        timestamp: (function() {
+          const t = actualData._time || actualData.timestamp;
+          if (!t) return new Date();
+          
+          let parsedDate;
+          const numT = Number(t);
+          if (!isNaN(numT)) {
+            parsedDate = new Date(numT < 20000000000 ? numT * 1000 : numT);
+          } else {
+            parsedDate = new Date(t);
+          }
+          return isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+        })(),
+        severity: mapSeverity(actualData.severity || actualData.Priority || 'MEDIUM'),
+        attack_type: actualData.signature_id || actualData.signature || actualData.EventID || actualData.sourcetype || 'Raw Log',
+        src_ip: actualData.src_ip || actualData.clientip || actualData.SourceIP || actualData.source || 'N/A',
+        dst_ip: actualData.dest_ip || actualData.DestinationIP || actualData.destination || 'N/A',
+        protocol: actualData.protocol || 'TCP',
+        description: actualData._raw ? actualData._raw : JSON.stringify(actualData).substring(0, 500),
         isVerified: false,
         isThreat: false,
         location: {
-          country: event.country || event.Country || '',
-          city: event.city || event.City || ''
+          country: geo.country || actualData.country || actualData.Country || '',
+          city: geo.city || actualData.city || actualData.City || '',
+          ll: geo.ll || [0, 0]
         }
       };
 
@@ -68,14 +91,26 @@ router.post('/splunk', async (req, res) => {
 
     // Emit real-time WebSocket event
     if (global.io && processedEvents.length > 0) {
+      processedEvents.forEach(evt => global.io.emit('new_event', evt));
+      
       global.io.emit('new_security_events', {
         source: 'Splunk',
         count: processedEvents.length,
         events: processedEvents
       });
+
+      // Broadcast updated metrics
+      broadcastMetrics(global.io);
     }
 
-    console.log(`📡 [LOG] SPLUNK WEBHOOK SUCCESS: Processed ${processedEvents.length} events`);
+    console.log('\n✅ ===========================================');
+    console.log(`📊 SPLUNK WEBHOOK SUCCESS`);
+    console.log(`🔢 Processed Events: ${processedEvents.length}`);
+    if (processedEvents.length > 0) {
+      console.log(`🔍 Last Attack Type: ${processedEvents[0].attack_type}`);
+      console.log(`🌐 Last Source IP: ${processedEvents[0].src_ip}`);
+    }
+    console.log('==============================================\n');
     res.status(200).json({ 
       success: true, 
       message: `Processed ${processedEvents.length} events`,
@@ -102,22 +137,28 @@ router.post('/custom', async (req, res) => {
     const payload = req.body;
     const events = Array.isArray(payload.events) ? payload.events : [payload];
     
-    const processedEvents = events.map(event => ({
-      id: event.id || `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      timestamp: event.timestamp || new Date(),
-      severity: mapSeverity(event.severity || 'MEDIUM'),
-      attack_type: event.attack_type || event.type || event.eventType || 'Security Event',
-      src_ip: event.src_ip || event.source_ip || '0.0.0.0',
-      dst_ip: event.dst_ip || event.destination_ip || '0.0.0.0',
-      protocol: event.protocol || 'HTTP',
-      description: event.description || event.message || 'Security event detected',
-      isVerified: false,
-      isThreat: false,
-      location: {
-        country: event.country || '',
-        city: event.city || ''
-      }
-    }));
+    const processedEvents = events.map(event => {
+      const src_ip = event.src_ip || event.source_ip || '0.0.0.0';
+      const geo = geoip.lookup(src_ip) || {};
+
+      return {
+        id: event.id || `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        timestamp: event.timestamp || new Date(),
+        severity: mapSeverity(event.severity || 'MEDIUM'),
+        attack_type: event.attack_type || event.type || event.eventType || 'Security Event',
+        src_ip: src_ip,
+        dst_ip: event.dst_ip || event.destination_ip || '0.0.0.0',
+        protocol: event.protocol || 'HTTP',
+        description: event.description || event.message || 'Security event detected',
+        isVerified: false,
+        isThreat: false,
+        location: {
+          country: geo.country || event.country || '',
+          city: geo.city || event.city || '',
+          ll: geo.ll || [0, 0]
+        }
+      };
+    });
 
     // Save events
     const savedEvents = [];
@@ -132,11 +173,16 @@ router.post('/custom', async (req, res) => {
 
     // Emit WebSocket event
     if (global.io && savedEvents.length > 0) {
+      savedEvents.forEach(evt => global.io.emit('new_event', evt));
+      
       global.io.emit('new_security_events', {
         source: payload.source || 'Custom',
         count: savedEvents.length,
         events: savedEvents
       });
+
+      // Broadcast updated metrics
+      broadcastMetrics(global.io);
     }
 
     console.log(`✅ Processed ${savedEvents.length} custom events`);

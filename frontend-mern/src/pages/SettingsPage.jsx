@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../services/AuthContext';
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
@@ -25,7 +26,8 @@ import {
 import { cn } from '../utils/utils';
 
 export default function SettingsPage() {
-  const { user, logout, changePassword, updateProfile } = useAuth();
+  const { user, logout, changePassword, updateProfile, deleteAccount } = useAuth();
+  const navigate = useNavigate();
   
   const [activeTab, setActiveTab] = useState('profile');
   
@@ -119,8 +121,6 @@ export default function SettingsPage() {
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'security', label: 'Security', icon: Shield },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'preferences', label: 'Preferences', icon: Settings },
   ];
 
   return (
@@ -194,7 +194,14 @@ export default function SettingsPage() {
                        Danger Zone
                      </h4>
                      <p className="text-xs text-muted-foreground mb-4">Once you delete your account, there is no going back. Please be certain.</p>
-                     <button className="w-full py-2 bg-destructive/10 hover:bg-destructive/20 text-destructive border border-destructive/30 rounded-lg text-xs font-bold transition-all">
+                     <button
+                       onClick={async () => {
+                         if (window.confirm("Are you ABSOLUTELY sure you want to delete your account? This action cannot be undone.")) {
+                           const res = await deleteAccount();
+                           if (res.success) navigate('/login');
+                         }
+                       }}
+                       className="w-full py-2 bg-destructive/10 hover:bg-destructive/20 text-destructive border border-destructive/30 rounded-lg text-xs font-bold transition-all">
                        Delete Account
                      </button>
                   </div>
@@ -431,17 +438,7 @@ export default function SettingsPage() {
               </div>
             )}
 
-            {(activeTab === 'notifications' || activeTab === 'preferences') && (
-              <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-2xl p-12 text-center animate-in fade-in zoom-in duration-500">
-                <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
-                  {activeTab === 'notifications' ? <Bell className="w-10 h-10 text-primary" /> : <Settings className="w-10 h-10 text-primary" />}
-                </div>
-                <h3 className="text-2xl font-bold text-white mb-2">Coming Soon</h3>
-                <p className="text-muted-foreground max-w-sm mx-auto">
-                  We are currently developing advanced {activeTab} control features to give you more power over your environment.
-                </p>
-              </div>
-            )}
+            {/* Removed Coming Soon Tabs */}
           </div>
         </main>
       </div>

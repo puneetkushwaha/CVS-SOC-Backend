@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 
-const API_URL = 'https://soc-backend-aedh.onrender.com/api';
+// Use environment variable if available, otherwise default to Render (Cloud)
+const API_URL = import.meta.env.VITE_API_URL || 'https://soc-backend-aedh.onrender.com/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -52,8 +53,14 @@ api.interceptors.response.use(
     }
 
     const originalRequest = error.config;
+    
+    // Skip refresh token logic for auth routes (like login, register, forgot-password)
+    const isAuthRoute = originalRequest.url.includes('/auth/login') || 
+                        originalRequest.url.includes('/auth/register') || 
+                        originalRequest.url.includes('/auth/forgot-password') ||
+                        originalRequest.url.includes('/auth/reset-password');
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -81,7 +88,12 @@ api.interceptors.response.use(
             processQueue(err, null);
             localStorage.removeItem('token');
             localStorage.removeItem('user');
-            window.location.href = '/login';
+            
+            // Redirect to login only if we're not already on a page that handles login
+            if (!window.location.pathname.includes('/login')) {
+              window.location.href = '/login';
+            }
+            
             reject(err);
           })
           .finally(() => {
@@ -99,11 +111,13 @@ export const authApi = {
   login: (credentials) => api.post('/auth/login', credentials),
   register: (userData) => api.post('/auth/register', userData),
   logout: () => api.post('/auth/logout'),
+  logoutWithToken: (token) => api.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } }),
   getMe: () => api.get('/auth/me'),
   updateProfile: (data) => api.put('/auth/update-profile', data),
   updatePassword: (data) => api.put('/auth/update-password', data),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
-  resetPassword: (token, password) => api.post(`/auth/reset-password/${token}`, { password })
+  resetPassword: (token, password) => api.post(`/auth/reset-password/${token}`, { password }),
+  deleteAccount: () => api.delete('/auth/deleteMe')
 };
 
 export const eventsApi = {
@@ -112,8 +126,11 @@ export const eventsApi = {
   update: (id, data) => api.put(`/events/${id}`, data),
   acknowledge: (id) => api.patch(`/events/${id}/acknowledge`),
   verify: (id, isThreat = true) => api.patch(`/events/${id}/verify`, { isThreat }),
-  getStats: () => api.get('/events/stats')
+  getStats: () => api.get('/events/stats'),
+  getAIInsights: (id) => api.get(`/events/${id}/ai-insights`),
+  search: (data) => api.post('/events/search', data)
 };
+
 
 export const incidentsApi = {
   getAll: (params) => api.get('/incidents', { params }),
@@ -126,12 +143,16 @@ export const incidentsApi = {
 
 export const metricsApi = {
   getAll: () => api.get('/metrics'),
-  getDashboard: () => api.get('/metrics/dashboard')
+  getDashboard: () => api.get('/metrics/dashboard'),
+  getCompliance: () => api.get('/metrics/compliance'),
+  getAIInsights: () => api.get('/metrics/ai-insights')
 };
 
 export const playbooksApi = {
   getAll: (params) => api.get('/playbooks', { params }),
+  getByCategory: (category) => api.get('/playbooks', { params: { category } }),
   getById: (id) => api.get(`/playbooks/${id}`),
+
   getContent: (id) => api.get(`/playbooks/${id}/content`),
   download: (id) => api.get(`/playbooks/${id}/download`, { responseType: 'blob' }),
   create: (data) => api.post('/playbooks', data),
@@ -147,7 +168,21 @@ export const alertsApi = {
 
 export const integrationsApi = {
   getSplunkStatus: () => api.get('/integrations/splunk/status'),
-  testSplunkConnection: (config) => api.post('/integrations/splunk/test', config)
+  testSplunkConnection: (config) => api.post('/integrations/splunk/test', config),
+  getIntegrations: () => api.get('/webhooks/integrations'),
+  registerIntegration: (data) => api.post('/webhooks/register', data),
+  deleteIntegration: (id) => api.delete(`/webhooks/integrations/${id}`)
+};
+
+export const mitigationApi = {
+  blockIP: (data) => api.post('/mitigation/block', data),
+  unblockIP: (data) => api.post('/mitigation/unblock', data)
+};
+
+export const huntingApi = {
+  getFindings: () => api.get('/hunting/findings'),
+  triggerHunt: () => api.post('/hunting/trigger'),
+  updateStatus: (id, status) => api.patch(`/hunting/findings/${id}`, { status })
 };
 
 export default api;

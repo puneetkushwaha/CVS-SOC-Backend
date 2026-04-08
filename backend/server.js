@@ -19,6 +19,8 @@ const playbooksRouter = require('./routes/playbooks');
 const integrationsRouter = require('./routes/integrations');
 const alertsRouter = require('./routes/alerts');
 const webhooksRouter = require('./routes/webhooks');
+const mitigationRouter = require('./routes/mitigation');
+const huntingRouter = require('./routes/hunting');
 
 const app = express();
 app.set('trust proxy', 1); // Trust Render's proxy for express-rate-limit
@@ -55,7 +57,9 @@ app.get('/', (req, res) => {
 app.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
-    timestamp: new Date().toISOString()
+    database: connectDB.isDatabaseConnected ? (connectDB.isDatabaseConnected() ? 'CONNECTED' : 'DISCONNECTED') : 'UNKNOWN',
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development'
   });
 });
 
@@ -72,6 +76,8 @@ app.use('/api/playbooks', playbooksRouter);
 app.use('/api/integrations', integrationsRouter);
 app.use('/api/alerts', alertsRouter);
 app.use('/api/webhooks', webhooksRouter);
+app.use('/api/mitigation', mitigationRouter);
+app.use('/api/hunting', huntingRouter);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -103,10 +109,23 @@ io.on('connection', (socket) => {
 // Make io accessible globally for services
 global.io = io;
 
+const huntingService = require('./services/huntingService');
+
 const startServer = async () => {
   try {
     await connectDB();
     
+    // Initialize Autonomous Threat Hunter (Runs every 30 minutes)
+    const HUNT_INTERVAL = 30 * 60 * 1000;
+    setInterval(async () => {
+      await huntingService.performAutonomousHunt();
+    }, HUNT_INTERVAL);
+
+    // Initial hunt on startup
+    setTimeout(async () => {
+       await huntingService.performAutonomousHunt();
+    }, 5000);
+
     server.listen(config.PORT, () => {
       console.log(`🚀 Server running on port ${config.PORT}`);
       console.log(`🌍 Environment: ${config.NODE_ENV}`);
@@ -122,6 +141,12 @@ const startServer = async () => {
       console.log(`  GET  /api/webhooks/integrations - List integrations`);
       console.log(`\n💡 Webhook URL for your applications:`);
       console.log(`  http://localhost:${config.PORT}/api/webhooks/custom`);
+      console.log(`\n🛡️  Active Defense Endpoints:`);
+      console.log(`  POST /api/mitigation/block - Block malicious IP`);
+      console.log(`  POST /api/mitigation/unblock - Restore IP access`);
+      console.log(`\n🕵️‍♂️  Autonomous Hunting Endpoints:`);
+      console.log(`  GET  /api/hunting/findings - List neural discoveries`);
+      console.log(`  POST /api/hunting/trigger - Trigger deep-batch neural hunt`);
     });
   } catch (error) {
     console.error('Failed to start server:', error);

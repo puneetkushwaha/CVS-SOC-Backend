@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Shield, Mail, AlertCircle, CheckCircle } from 'lucide-react';
 import { cn } from '../utils/utils';
+import { authApi } from '../services/api';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -21,21 +22,15 @@ export default function ForgotPasswordPage() {
     }
 
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
-      });
+      const response = await authApi.forgotPassword(email);
       
-      const data = await response.json();
-      
-      if (data.success) {
+      if (response.data.success) {
         setSuccess(true);
       } else {
-        setError(data.error || 'Failed to send reset link');
+        setError(response.data.error || 'Failed to send reset link');
       }
     } catch (err) {
-      setError('Failed to send reset link. Please try again.');
+      setError(err.response?.data?.error || 'Failed to send reset link. Please try again.');
     }
     
     setLoading(false);
@@ -67,7 +62,7 @@ export default function ForgotPasswordPage() {
               </div>
               <h2 className="text-xl font-semibold text-foreground mb-2">Check Your Email</h2>
               <p className="text-muted-foreground mb-6">
-                We've sent a password reset link to your email address. Check your inbox (or console for now).
+                We've sent a temporary password to your email address. You can log in with it and change it in your Settings.
               </p>
               <Link 
                 to="/login" 
@@ -113,7 +108,7 @@ export default function ForgotPasswordPage() {
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
                 ) : (
-                  'Send Reset Link'
+                  'Send Temporary Password'
                 )}
               </button>
             </form>

@@ -6,8 +6,7 @@ import { KPICards } from "../components/dashboard/KPICards";
 import { Charts } from "../components/dashboard/Charts";
 import { AlertFeed } from "../components/dashboard/AlertFeed";
 import { useSocket } from "../hooks/useSocket";
-import { useSplunkAlertPolling } from "../hooks/useSplunkAlertPolling";
-import { AlertToast } from "../components/alerts/AlertToast";
+
 
 // Mapping from alert types to playbook IDs
 const alertToPlaybookMap = {
@@ -32,13 +31,9 @@ export default function Home() {
   const navigate = useNavigate();
   const { events, metrics, isConnected, loading, error, refreshData } = useSocket();
 
-  const { newAlert, clearNewAlert } = useSplunkAlertPolling(true);
 
-  const handleViewPlaybook = useCallback((alert) => {
-    // Map alert type to playbook ID
-    const playbookId = alertToPlaybookMap[alert.type] || alertToPlaybookMap['Unknown Threat'];
-    navigate(`/playbooks/${playbookId}/view`);
-  }, [navigate]);
+
+
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary">
@@ -86,7 +81,7 @@ export default function Home() {
 
             <KPICards metrics={metrics} loading={loading} />
 
-            <Charts />
+            <Charts metrics={metrics} />
 
             <div className="h-[500px]">
               <AlertFeed events={events} />
@@ -95,12 +90,7 @@ export default function Home() {
         </main>
       </div>
 
-      <AlertToast
-        alert={newAlert}
-        isVisible={!!newAlert}
-        onDismiss={clearNewAlert}
-        onViewPlaybook={handleViewPlaybook}
-      />
+
     </div>
   );
 }

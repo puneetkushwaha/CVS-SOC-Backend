@@ -1,4 +1,7 @@
 const { SecurityEvent } = require('../models');
+const { analyzeSecurityEvent } = require('../services/aiService');
+const { broadcastMetrics } = require('./metricsController');
+
 
 // Mock data for fallback
 const mockEvents = [
@@ -107,6 +110,10 @@ const updateEvent = async (req, res) => {
       });
     }
 
+    if (global.io) {
+      broadcastMetrics(global.io);
+    }
+
     res.json({
       success: true,
       data: event
@@ -138,6 +145,10 @@ const acknowledgeEvent = async (req, res) => {
         success: false,
         error: 'Event not found'
       });
+    }
+
+    if (global.io) {
+      broadcastMetrics(global.io);
     }
 
     res.json({
@@ -174,6 +185,10 @@ const verifyEvent = async (req, res) => {
       });
     }
 
+    if (global.io) {
+      broadcastMetrics(global.io);
+    }
+
     res.json({
       success: true,
       data: event
@@ -191,82 +206,110 @@ const verifyEvent = async (req, res) => {
 
 const getEventStats = async (req, res) => {
   try {
-    const stats = await SecurityEvent.aggregate([
-      {
-        $group: {
-          _id: '$severity',
-          count: { $sum: 1 }
-        }
-      }
+    const bySeverity = await SecurityEvent.aggregate([
+      { $group: { _id: '$severity', count: { $sum: 1 } } }
     ]);
 
     const byStatus = await SecurityEvent.aggregate([
-      {
-        $group: {
-          _id: '$status',
-          count: { $sum: 1 }
-        }
-      }
+      { $group: { _id: '$status', count: { $sum: 1 } } }
     ]);
 
-    const byAttackType = await SecurityEvent.aggregate([
-      {
-        $group: {
-          _id: '$attack_type',
-          count: { $sum: 1 }
-        }
-      },
+    const topAttackTypes = await SecurityEvent.aggregate([
+      { $group: { _id: '$attack_type', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
-      { $limit: 10 }
+      { $limit: 8 }
     ]);
 
-    const totalCount = await SecurityEvent.countDocuments();
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayCount = await SecurityEvent.countDocuments({
-      timestamp: { $gte: todayStart }
-    });
+    const total = await SecurityEvent.countDocuments();
 
     res.json({
       success: true,
       data: {
-        bySeverity: stats,
-        byStatus: byStatus,
-        byAttackType: byAttackType,
-        total: totalCount,
-        today: todayCount
+        bySeverity,
+        byStatus,
+        topAttackTypes,
+        total
       }
     });
   } catch (error) {
     console.error('Error fetching event stats:', error);
-    // Return mock stats as fallback
-    const mockStats = {
-      bySeverity: [
-        { _id: 'CRITICAL', count: 5 },
-        { _id: 'HIGH', count: 12 },
-        { _id: 'MEDIUM', count: 34 },
-        { _id: 'LOW', count: 89 }
-      ],
-      byStatus: [
-        { _id: 'UNACKNOWLEDGED', count: 8 },
-        { _id: 'ACKNOWLEDGED', count: 25 },
-        { _id: 'INVESTIGATING', count: 12 },
-        { _id: 'RESOLVED', count: 95 }
-      ],
-      byAttackType: [
-        { _id: 'Brute Force', count: 45 },
-        { _id: 'SQL Injection', count: 28 },
-        { _id: 'XSS', count: 19 },
-        { _id: 'Port Scan', count: 87 },
-        { _id: 'Malware', count: 34 }
-      ],
-      total: 140,
-      today: 23
-    };
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch event statistics'
+    });
+  }
+};
+
+
+const searchEvents = async (req, res) => {
+  try {
+    const { query, severity, status, attack_type, startDate, endDate, limit = 100 } = req.body;
+
+    const mongoQuery = {};
+
+    if (query) {
+      mongoQuery.$or = [
+        { src_ip: { $regex: query, $options: 'i' } },
+        { dst_ip: { $regex: query, $options: 'i' } },
+        { description: { $regex: query, $options: 'i' } },
+        { id: { $regex: query, $options: 'i' } }
+      ];
+    }
+
+    if (severity) mongoQuery.severity = severity;
+    if (status) mongoQuery.status = status;
+    if (attack_type) mongoQuery.attack_type = attack_type;
+
+    if (startDate || endDate) {
+      mongoQuery.timestamp = {};
+      if (startDate) mongoQuery.timestamp.$gte = new Date(startDate);
+      if (endDate) mongoQuery.timestamp.$lte = new Date(endDate);
+    }
+
+    const events = await SecurityEvent.find(mongoQuery)
+      .sort({ timestamp: -1 })
+      .limit(parseInt(limit));
+
     res.json({
       success: true,
-      data: mockStats,
-      note: 'Using mock data - database unavailable'
+      count: events.length,
+      data: events
+    });
+  } catch (error) {
+    console.error('Search error:', error);
+    res.status(500).json({ success: false, error: 'Search failed' });
+  }
+};
+
+const getAIInsights = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    let event;
+    try {
+      event = await SecurityEvent.findOne({ id });
+    } catch (dbError) {
+      console.error('Database error in getAIInsights, falling back to mock:', dbError.message);
+    }
+
+    // Fallback to mock event if not found in DB
+    if (!event) {
+      event = mockEvents.find(e => e.id === id) || mockEvents[0];
+    }
+
+    const insights = await analyzeSecurityEvent(event);
+
+    res.json({
+      success: true,
+      data: insights,
+      note: !event._id ? 'Using mock data for analysis - database unavailable' : undefined
+    });
+  } catch (error) {
+    console.error('Error generating AI insights:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to generate AI insights',
+      details: error.message
     });
   }
 };
@@ -277,5 +320,7 @@ module.exports = {
   updateEvent,
   acknowledgeEvent,
   verifyEvent,
-  getEventStats
+  getEventStats,
+  getAIInsights,
+  searchEvents
 };

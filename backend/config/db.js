@@ -10,27 +10,13 @@ const connectDB = async () => {
   try {
     console.log('Attempting to connect to MongoDB...');
     
-    // Disable buffering immediately to prevent timeout errors
+    // Disable buffering globally to prevent stalling on connection errors
     mongoose.set('bufferCommands', false);
     
-    const conn = await mongoose.connect(process.env.MONGODB_URI, {
-      serverSelectionTimeoutMS: 2000,
-      socketTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
-      retryWrites: false,
-      maxPoolSize: 10,
-      minPoolSize: 5,
-      maxIdleTimeMS: 30000
-    });
-
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-    isConnected = true;
-    connectionAttempts = 0; // Reset on successful connection
-
+    // Add event listeners before connecting
     mongoose.connection.on('error', (err) => {
       console.error(`❌ MongoDB connection error: ${err}`);
       isConnected = false;
-      attemptReconnect();
     });
 
     mongoose.connection.on('disconnected', () => {
@@ -44,20 +30,40 @@ const connectDB = async () => {
       isConnected = true;
     });
 
+    const conn = await mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+      retryWrites: true,
+      w: 'majority',
+      maxPoolSize: 10,
+    });
+
+    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+    isConnected = true;
+    connectionAttempts = 0; 
   } catch (error) {
-    console.error(`❌ MongoDB Connection Error: ${error.message}`);
+    console.error(`❌ MongoDB Connection Error Detail: ${error.message}`);
     isConnected = false;
     connectionAttempts++;
     
     if (connectionAttempts <= MAX_RECONNECT_ATTEMPTS) {
       const delay = RECONNECT_DELAY * Math.pow(EXPONENTIAL_BACKOFF_MULTIPLIER, connectionAttempts - 1);
-      console.log(`🔄 Attempting reconnection in ${delay/1000}s (Attempt ${connectionAttempts}/${MAX_RECONNECT_ATTEMPTS})...`);
-      
+      console.log(`🔄 Reconnection required. Scheduling attempt ${connectionAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${delay/1000}s...`);
       setTimeout(connectDB, delay);
     } else {
-      console.log('⚠️  Max reconnection attempts reached. Continuing in MOCK DATA MODE.');
-      console.log('💡 Mock data service enabled for demonstration purposes');
+      console.error('CRITICAL: MongoDB connection failed after maximum attempts.');
+      console.warn('Running in RESILIENT MODE - Database services will be mock-only.');
     }
+  }
+};
+
+const attemptReconnect = () => {
+  if (connectionAttempts < MAX_RECONNECT_ATTEMPTS && !isConnected) {
+    connectionAttempts++;
+    const delay = RECONNECT_DELAY * Math.pow(EXPONENTIAL_BACKOFF_MULTIPLIER, connectionAttempts - 1);
+    console.log(`🔄 Auto-reconnecting in ${delay/1000}s...`);
+    setTimeout(connectDB, delay);
   }
 };
 

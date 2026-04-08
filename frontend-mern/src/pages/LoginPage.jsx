@@ -42,30 +42,6 @@ export default function LoginPage() {
     setLoading(false);
   };
 
-  const handleBypassLogin = async () => {
-    setLoading(true);
-    setError('');
-    
-    // Create mock admin user data
-    const adminUser = {
-      _id: 'admin-bypass-user',
-      name: 'Admin User',
-      email: 'admin@soc-dashboard.local',
-      role: 'admin',
-      permissions: ['read', 'write', 'delete', 'admin'],
-      isBypass: true
-    };
-    
-    // Store in localStorage to simulate authenticated session
-    localStorage.setItem('token', 'bypass-admin-token');
-    localStorage.setItem('user', JSON.stringify(adminUser));
-    
-    // Update auth context state
-    await login('admin@soc-dashboard.local', 'bypass-admin-access');
-    
-    navigate(from, { replace: true });
-    setLoading(false);
-  };
 
   return (
     <div className="min-h-screen bg-[#060a14] flex">
@@ -241,35 +217,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Bypass Admin Login */}
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-800"></div>
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-[#060a14] px-4 text-slate-500">Developer Access</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleBypassLogin}
-              disabled={loading}
-              className={cn(
-                'mt-4 w-full py-3 px-4 bg-slate-900 border border-slate-800 text-slate-300 rounded-xl font-medium transition-all duration-200',
-                'hover:bg-slate-800 hover:border-sky-400/50 hover:text-sky-400 active:scale-[0.98]',
-                'disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2'
-              )}
-            >
-              <Shield className="w-5 h-5" />
-              Bypass Authentication (Admin)
-            </button>
-
-            <p className="mt-3 text-xs text-center text-slate-600">
-              ⚠️ Warning: Grants full admin access without credentials. Use for testing only.
-            </p>
-          </div>
 
           {/* Security Info */}
           <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-500">
@@ -291,7 +238,7 @@ export default function LoginPage() {
             By signing in, you agree to our{' '}
             <Link to="/terms" className="text-sky-400 hover:underline">Terms of Service</Link>
             {' '}and{' '}
-            <Link to="/privacy" className="text-sky-400 hover:underline">Privacy Policy</Link>
+            <Link to="/privacy-policy" className="text-sky-400 hover:underline">Privacy Policy</Link>
           </p>
         </div>
       </div>

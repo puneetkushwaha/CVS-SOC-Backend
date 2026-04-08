@@ -4,7 +4,22 @@ import { Sidebar } from "../components/layout/Sidebar";
 import { ThreatMap } from "../components/dashboard/ThreatMap";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
-import { ArrowRight, ChevronRight, Zap, Activity, Shield, AlertTriangle } from "lucide-react";
+import { 
+  ArrowRight, ChevronRight, Zap, Activity, Shield, 
+  AlertTriangle, BrainCircuit, Flag, BookOpen, 
+  CheckCircle2, Terminal 
+} from "lucide-react";
+import { useSocket } from "../hooks/useSocket";
+import { Button as UIButton } from "../components/ui/Button";
+
+
+import { eventsApi, incidentsApi } from "../services/api";
+import { useNavigate } from "react-router-dom";
+import { cn } from "../utils/utils";
+import { PremiumIntelligenceModal } from "../components/dashboard/PremiumIntelligenceModal";
+
+
+
 
 const ATTACK_TYPES = ["DDoS", "Malware", "Phishing", "SQLi", "Ransomware", "Port Scan"];
 const SEVERITIES = ["Low", "Medium", "High", "Critical"];
@@ -25,161 +40,176 @@ function generateLogEntry() {
 }
 
 export default function ThreatMapPage() {
-  const [attackLog, setAttackLog] = useState([
-    { id: 1, origin: "Russia", target: "USA", type: "Ransomware", severity: "Critical", status: "BLOCKED", time: "2m ago" },
-    { id: 2, origin: "China", target: "Germany", type: "Phishing", severity: "High", status: "MONITORING", time: "4m ago" },
-    { id: 3, origin: "North Korea", target: "Japan", type: "DDoS", severity: "Medium", status: "MITIGATED", time: "7m ago" },
-    { id: 4, origin: "Iran", target: "Israel", type: "SQLi", severity: "High", status: "DETECTED", time: "10m ago" },
-    { id: 5, origin: "Brazil", target: "France", type: "Malware", severity: "Low", status: "BLOCKED", time: "15m ago" },
-  ]);
+  const { events, metrics, loading } = useSocket();
+  const [attackLog, setAttackLog] = useState([]);
   
   const [liveStats, setLiveStats] = useState({
-    totalBlocked: 12847,
-    activeAttacks: 23,
-    criticalThreats: 3,
-    topAttacker: "Russia",
+    totalBlocked: 0,
+    activeAttacks: 0,
+    criticalThreats: 0,
+    topAttacker: "N/A",
   });
+  
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const navigate = useNavigate();
+
+
+
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      const newEntry = generateLogEntry();
-      
-      setAttackLog(prev => {
-        const updated = [newEntry, ...prev.slice(0, 9)].map((entry, idx) => ({
-          ...entry,
-          time: idx === 0 ? "Just now" : `${(idx + 1) * 2 + Math.floor(Math.random() * 3)}m ago`,
-        }));
-        return updated;
-      });
-      
-      setLiveStats(prev => ({
-        ...prev,
-        totalBlocked: prev.totalBlocked + Math.floor(Math.random() * 5),
-        activeAttacks: Math.max(0, prev.activeAttacks + (Math.random() > 0.5 ? 1 : -1)),
-        criticalThreats: Math.max(0, Math.min(10, prev.criticalThreats + (Math.random() > 0.7 ? 1 : -1))),
-      }));
-    }, 3000);
+    if (!events) return;
 
-    return () => clearInterval(interval);
-  }, []);
+    // Filter and format the last 10 real events for the log
+    const recentEvents = events.slice(0, 10).map(e => ({
+      id: e.id || e._id,
+      origin: e.location?.country || 'Unknown',
+      target: 'Internal Network',
+      type: e.attack_type || 'Unknown',
+      severity: e.severity || 'MEDIUM',
+      status: e.status || 'DETECTED',
+      time: new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }));
+    setAttackLog(recentEvents);
+
+    // Update stats based on real metrics
+    if (metrics) {
+      setLiveStats({
+        totalBlocked: metrics.total || 0,
+        activeAttacks: metrics.today || 0,
+        criticalThreats: metrics.bySeverity?.find(s => s._id === 'CRITICAL')?.count || 0,
+        topAttacker: metrics.byAttackType?.[0]?._id || "N/A",
+      });
+    }
+  }, [events, metrics]);
+
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden">
+    <div className="flex h-screen bg-background text-foreground overflow-hidden relative">
+      <div className="cyber-grid-overlay" />
       <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
         <Header />
         <main className="flex-1 overflow-y-auto p-6 scrollbar-hide">
           <div className="max-w-[1600px] mx-auto space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-3">
-                  <Activity className="w-8 h-8 text-primary" /> Live Threat Map
+                <h1 className="text-3xl font-black tracking-tighter text-white flex items-center gap-4 italic uppercase">
+                  <div className="relative">
+                    <Activity className="w-8 h-8 text-primary" />
+                    <div className="absolute inset-0 bg-primary/20 blur-sm rounded-full animate-pulse" />
+                  </div>
+                  Live Threat Monitor
                 </h1>
-                <p className="text-muted-foreground text-sm mt-1">Real-time visualization of global attack vectors and active campaigns.</p>
+                <p className="text-muted-foreground text-[10px] font-mono uppercase tracking-[0.3em] mt-1 opacity-70">
+                  Global Sensor Network // Real-time Ingress Stream
+                </p>
               </div>
               
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2 bg-muted/30 px-3 py-1 rounded-full border border-border/40">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-[10px] font-mono font-bold text-muted-foreground uppercase tracking-wider">
-                    Global Sensor Network: ACTIVE
+                <div className="flex items-center gap-2 bg-emerald-500/10 px-4 py-1.5 rounded border border-emerald-500/30">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-emerald-500 font-black uppercase tracking-widest tabular-nums">
+                    Perimeter: Secure
                   </span>
                 </div>
-              </div>
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
-              <div className="xl:col-span-3">
-                <ThreatMap />
+              <div className="xl:col-span-3 rounded-2xl overflow-hidden border border-white/10 bg-black/40 backdrop-blur-md relative group">
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent pointer-events-none" />
+                <ThreatMap events={events} />
               </div>
 
-              <div className="flex flex-col gap-6">
-                <Card className="glass border-border/40">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-emerald-500" /> Defense Stats
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-muted-foreground">Total Blocked</span>
-                      <span className="text-sm font-mono font-bold text-emerald-500">{liveStats.totalBlocked.toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-muted-foreground">Active Attacks</span>
-                      <span className="text-sm font-mono font-bold text-amber-500">{liveStats.activeAttacks}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-muted-foreground">Critical Threats</span>
-                      <span className="text-sm font-mono font-bold text-destructive">{liveStats.criticalThreats}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-muted-foreground">Top Attacker</span>
-                      <span className="text-sm font-mono font-bold text-primary">{liveStats.topAttacker}</span>
-                    </div>
-                  </CardContent>
-                </Card>
 
-                <Card className="glass border-border/40">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-primary" /> Live Attack Log
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
+              <div className="flex flex-col gap-6">
+                <div className="cyber-card p-5 rounded-xl">
+                  <div className="flex items-center gap-2 mb-4 border-b border-white/10 pb-2">
+                    <Shield className="w-4 h-4 text-emerald-500" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/50">Defense Parameters</span>
+                  </div>
+                  <div className="space-y-4">
+                    {[
+                      { label: "Total Blocked", value: liveStats.totalBlocked.toLocaleString(), color: "text-emerald-500" },
+                      { label: "Active Attacks", value: liveStats.activeAttacks, color: "text-amber-500" },
+                      { label: "Critical Threats", value: liveStats.criticalThreats, color: "text-red-500" },
+                      { label: "Top Origin", value: liveStats.topAttacker, color: "text-primary" }
+                    ].map((stat, i) => (
+                      <div key={i} className="flex justify-between items-end border-b border-white/5 pb-1">
+                        <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">{stat.label}</span>
+                        <span className={cn("text-xs font-mono font-bold tabular-nums", stat.color)}>{stat.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="cyber-card p-5 rounded-xl flex-1 flex flex-col min-h-0">
+                  <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Terminal className="w-4 h-4 text-primary" />
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/50">Ingress Log</span>
+                    </div>
+                    <div className="h-1.5 w-1.5 rounded-full bg-primary animate-ping" />
+                  </div>
+                  <div className="space-y-3 overflow-y-auto pr-2 scrollbar-hide">
                     {attackLog.map((attack) => (
-                      <div key={attack.id} className="flex flex-col gap-1 border-b border-border/20 pb-3 last:border-0 last:pb-0">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase">{attack.time}</span>
-                          <Badge variant="outline" className={
-                            attack.severity === "Critical" ? "bg-red-500/10 text-red-500 border-red-500/50" :
-                            attack.severity === "High" ? "bg-orange-500/10 text-orange-500 border-orange-500/50" :
-                            attack.severity === "Medium" ? "bg-yellow-500/10 text-yellow-500 border-yellow-500/50" :
-                            "bg-blue-500/10 text-blue-500 border-blue-500/50"
-                          }>
+                      <div 
+                        key={attack.id} 
+                        className="group relative p-2 rounded hover:bg-white/[0.03] transition-all cursor-pointer border border-transparent hover:border-white/10"
+                        onClick={() => {
+                          const realEvent = events.find(e => (e.id || e._id) === attack.id);
+                          if (realEvent) setSelectedEvent(realEvent);
+                        }}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[8px] font-mono text-muted-foreground uppercase tabular-nums">{attack.time}</span>
+                          <span className={cn("text-[8px] font-black px-1 rounded uppercase tracking-tighter", 
+                            attack.severity.toUpperCase() === "CRITICAL" ? "text-red-500 bg-red-500/10" :
+                            attack.severity.toUpperCase() === "HIGH" ? "text-orange-500 bg-orange-500/10" :
+                            "text-primary bg-primary/10"
+                          )}>
                             {attack.severity}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs font-medium">
-                          <span className="text-primary">{attack.origin}</span>
-                          <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                          <span className="text-foreground">{attack.target}</span>
-                        </div>
-                        <div className="text-[10px] font-mono text-muted-foreground flex justify-between">
-                          <span>{attack.type}</span>
-                          <span className="text-emerald-500 flex items-center gap-1">
-                            <Shield className="w-3 h-3" /> {attack.status}
                           </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-bold text-white/90">
+                          <span className="text-primary truncate max-w-[80px]">{attack.origin}</span>
+                          <ArrowRight className="w-2.5 h-2.5 text-muted-foreground opacity-30" />
+                          <span className="truncate">{attack.target}</span>
+                        </div>
+                        <div className="flex justify-between mt-1 pt-1 border-t border-white/5">
+                           <span className="text-[8px] font-mono text-muted-foreground uppercase">{attack.type}</span>
+                           <span className="text-[8px] font-black text-emerald-500 uppercase italic opacity-70">//{attack.status}</span>
                         </div>
                       </div>
                     ))}
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
 
-                <Card className="glass border-border/40">
-                  <CardContent className="p-4 flex flex-col items-center text-center gap-3">
-                    <Zap className="w-8 h-8 text-primary animate-pulse" />
-                    <h3 className="text-sm font-bold uppercase tracking-tighter">AI Prediction Engine</h3>
-                    <p className="text-[10px] text-muted-foreground leading-relaxed">
-                      Probability of major campaign against your infrastructure in the next 24 hours:
-                    </p>
-                    <div className="text-4xl font-mono font-bold text-primary">
-                      {Math.max(5, liveStats.criticalThreats * 4.2).toFixed(1)}%
+                <div className="cyber-card p-5 rounded-xl relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 p-2 opacity-5 scale-150 rotate-12 transition-transform group-hover:scale-110">
+                    <Zap className="w-16 h-16 text-primary" />
+                  </div>
+                  <div className="relative z-10 space-y-3 text-center">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Predictive Load</h3>
+                    <div className="text-4xl font-black font-mono tracking-tighter text-white shadow-primary/20 transition-all">
+                      {Math.max(5, liveStats.criticalThreats * 4.2).toFixed(1)}<span className="text-primary text-xl">%</span>
                     </div>
-                    <Badge variant="outline" className={
-                      liveStats.criticalThreats > 5 ? "bg-destructive/10 text-destructive border-destructive/50" :
-                      liveStats.criticalThreats > 2 ? "bg-amber-500/10 text-amber-500 border-amber-500/50" :
-                      "bg-emerald-500/10 text-emerald-500 border-emerald-500/50"
-                    }>
-                      {liveStats.criticalThreats > 5 ? "HIGH RISK" : liveStats.criticalThreats > 2 ? "MODERATE" : "LOW RISK"}
-                    </Badge>
-                  </CardContent>
-                </Card>
+                    <p className="text-[8px] font-mono text-muted-foreground uppercase leading-tight">
+                      Anomaly probability variance based on <br /> {liveStats.activeAttacks} current ingress vectors
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </main>
       </div>
+
+      <PremiumIntelligenceModal
+        isOpen={!!selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+        event={selectedEvent}
+      />
     </div>
   );
 }
+
+

@@ -7,7 +7,6 @@ import AlertsPage from './pages/AlertsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
 import AuthTest from './pages/AuthTest';
 
 import AnalyticsPage from './pages/AnalyticsPage';
@@ -22,6 +21,7 @@ import CompliancePage from './pages/CompliancePage';
 import AIInsightsPage from './pages/AIInsightsPage';
 import LogExplorerPage from './pages/LogExplorerPage';
 import SIEMIntegrationPage from './pages/SIEMIntegrationPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -76,7 +76,8 @@ function App() {
           <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route path="/forgot-password" element={<PublicRoute><ForgotPasswordPage /></PublicRoute>} />
-          <Route path="/reset-password/:token" element={<PublicRoute><ResetPasswordPage /></PublicRoute>} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          
           
           <Route path="/threat-map" element={<ProtectedRoute><ThreatMapPage /></ProtectedRoute>} />
           <Route path="/alerts" element={<ProtectedRoute><AlertsPage /></ProtectedRoute>} />

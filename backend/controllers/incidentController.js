@@ -1,4 +1,6 @@
-const { Incident } = require('../models');
+const { Incident, SecurityEvent } = require('../models');
+const { broadcastMetrics } = require('./metricsController');
+
 
 const getIncidents = async (req, res) => {
   try {
@@ -83,6 +85,11 @@ const createIncident = async (req, res) => {
     
     const incident = new Incident(incidentData);
     await incident.save();
+
+    if (global.io) {
+      global.io.emit('incident_update', incident);
+      broadcastMetrics(global.io);
+    }
     
     res.status(201).json({
       success: true,
@@ -124,6 +131,11 @@ const updateIncident = async (req, res) => {
       });
     }
     
+    if (global.io) {
+      global.io.emit('incident_update', incident);
+      broadcastMetrics(global.io);
+    }
+    
     res.json({
       success: true,
       data: incident
@@ -150,6 +162,10 @@ const deleteIncident = async (req, res) => {
       });
     }
     
+    if (global.io) {
+      broadcastMetrics(global.io);
+    }
+
     res.json({
       success: true,
       message: 'Incident deleted successfully'

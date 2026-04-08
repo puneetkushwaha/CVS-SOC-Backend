@@ -107,6 +107,7 @@ export function useSocket() {
   }, [fetchInitialData]);
 
   return { 
+    socket: socketRef.current,
     events, 
     metrics, 
     isConnected, 

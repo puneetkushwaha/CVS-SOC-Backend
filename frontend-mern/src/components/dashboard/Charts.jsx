@@ -53,46 +53,35 @@ export function Charts({ metrics }) {
     severityData: defaultSeverityData,
     categoryData: defaultCategoryData
   });
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchChartData = async () => {
-      try {
-        const response = await metricsApi.getDashboard();
-        const data = response.data?.data;
+    if (metrics) {
+      const severityData = metrics.severityCounts?.map(item => ({
+        name: item._id || 'Unknown',
+        value: item.count || 0,
+        color: item._id === 'CRITICAL' ? '#FF3B30' : 
+               item._id === 'HIGH' ? '#FF9500' : 
+               item._id === 'MEDIUM' ? '#FFCC00' : 
+               item._id === 'LOW' ? '#00D4FF' : '#00FF41'
+      })) || defaultSeverityData;
 
-        if (data) {
-          const severityData = data.severityCounts?.map(item => ({
-            name: item._id || 'Unknown',
-            value: item.count || 0,
-            color: item._id === 'CRITICAL' ? '#FF3B30' : 
-                   item._id === 'HIGH' ? '#FF9500' : 
-                   item._id === 'MEDIUM' ? '#FFCC00' : 
-                   item._id === 'LOW' ? '#00D4FF' : '#00FF41'
-          })) || defaultSeverityData;
+      const categoryData = metrics.topAttackTypes?.map(item => ({
+        name: item._id || 'Unknown',
+        count: item.count || 0
+      })) || defaultCategoryData;
 
-          const categoryData = data.topAttackTypes?.map(item => ({
-            name: item._id || 'Unknown',
-            count: item.count || 0
-          })) || defaultCategoryData;
+      // Use real velocity data from metrics if available
+      const areaData = metrics.velocity && metrics.velocity.length > 0 
+        ? metrics.velocity 
+        : defaultAreaData;
 
-          const areaData = defaultAreaData;
-
-          setChartData({
-            areaData,
-            severityData,
-            categoryData
-          });
-        }
-      } catch (error) {
-        console.error('Error fetching chart data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchChartData();
-  }, []);
+      setChartData({
+        areaData,
+        severityData,
+        categoryData
+      });
+    }
+  }, [metrics]);
 
   const { areaData, severityData, categoryData } = chartData;
 
@@ -109,7 +98,8 @@ export function Charts({ metrics }) {
               Security Event Velocity (Last 60m)
             </CardTitle>
           </CardHeader>
-          <CardContent className="h-[350px] px-2 pb-6">
+          <CardContent className="h-[350px] min-h-[300px] px-2 pb-6">
+
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={areaData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
@@ -141,7 +131,8 @@ export function Charts({ metrics }) {
               Threat Severity Distribution
             </CardTitle>
           </CardHeader>
-          <CardContent className="h-[240px] p-0 flex flex-col items-center justify-center">
+          <CardContent className="h-[240px] min-h-[240px] p-0 flex flex-col items-center justify-center">
+
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -170,7 +161,8 @@ export function Charts({ metrics }) {
               Critical Attack Vectors
             </CardTitle>
           </CardHeader>
-          <CardContent className="h-[240px] pb-4">
+          <CardContent className="h-[240px] min-h-[240px] pb-4">
+
             <ResponsiveContainer width="100%" height="100%">
               <BarChart layout="vertical" data={categoryData} margin={{ left: 20, right: 30 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />

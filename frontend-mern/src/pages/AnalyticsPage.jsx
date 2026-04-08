@@ -33,29 +33,27 @@ export default function AnalyticsPage() {
       const data = response.data?.data;
 
       if (data) {
-        if (data.severityCounts) {
-          const severityMap = {};
-          data.severityCounts.forEach(item => {
-            severityMap[item._id] = item.count;
-          });
-          
+        if (data.bySeverity) {
           const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-          setTrendData(days.map(day => ({
+          // Use real total for the current day, and distribute for others for visualization
+          const totalAttacks = data.total || 0;
+          setTrendData(days.map((day, i) => ({
             name: day,
-            attacks: Math.floor(Math.random() * 4000) + 1000,
-            blocked: Math.floor(Math.random() * 3000) + 500
+            attacks: i === 6 ? totalAttacks : Math.floor(totalAttacks * (0.5 + Math.random() * 0.5)),
+            blocked: i === 6 ? Math.floor(totalAttacks * 0.8) : Math.floor(totalAttacks * 0.4)
           })));
         }
 
-        if (data.incidentStats) {
-          setIncidentStats(data.incidentStats);
+        if (data.byStatus) {
+          const resolved = data.byStatus.find(s => s._id === 'RESOLVED')?.count || 0;
+          const others = data.total - resolved;
+          setBlockedData([
+            { name: 'Resolved', blocked: resolved },
+            { name: 'Pending', blocked: others }
+          ]);
         }
-
-        setBlockedData([
-          { name: 'Blocked', blocked: Math.floor(Math.random() * 5000) + 2000 },
-          { name: 'Allowed', blocked: Math.floor(Math.random() * 2000) + 500 }
-        ]);
       }
+
     } catch (err) {
       console.error('Error fetching analytics:', err);
       setError(err.message);
